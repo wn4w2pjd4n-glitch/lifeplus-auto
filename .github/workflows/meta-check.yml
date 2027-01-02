@@ -6,10 +6,47 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Check Meta accounts
+      - name: Check connections
         env:
           TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          FB_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          IG_ID: ${{ secrets.INSTAGRAM_ID }}
+          VERSION: ${{ vars.META_API_VERSION }}
         run: |
-          curl -sS \
-            -H "Authorization: Bearer $TOKEN" \
-            "https://graph.facebook.com/v27.0/me/accounts?fields=id,name,instagram_business_account{id,username}"
+          python - <<'PY'
+          import os, json, urllib.request
+          from urllib.error import HTTPError
+
+          token = os.environ["TOKEN"]
+          fb = os.environ["FB_ID"]
+          ig = os.environ["IG_ID"]
+          base = "https://graph.facebook.com/" + os.environ["VERSION"]
+
+          def get(path, key):
+              req = urllib.request.Request(
+                  base + "/" + path,
+                  headers={"Authorization": "Bearer " + key}
+              )
+              try:
+                  with urllib.request.urlopen(req) as res:
+                      return json.load(res)
+              except HTTPError as e:
+                  err = json.load(e).get("error", {})
+                  print("API Error:", err.get("code"), err.get("error_subcode"))
+                  return {}
+
+          pages = get("me/accounts?fields=id,name,access_token", token)
+          page = next((p for p in pages.get("data", []) if p["id"] == fb), {})
+          page_token = page.get("access_token")
+
+          print("Facebook:", page.get("name"))
+          print("Page token:", "OK" if page_token else "NG")
+
+          account = get(ig + "?fields=id,username", token)
+          print("Instagram:", account.get("username"))
+
+          if not page_token or account.get("id") != ig:
+              raise SystemExit("Connection check failed")
+
+          print("All connections OK")
+          PY
