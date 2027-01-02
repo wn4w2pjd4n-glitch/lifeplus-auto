@@ -1,0 +1,15 @@
+name: Meta Check
+
+on: workflow_dispatch
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Meta accounts
+        env:
+          TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+        run: |
+          curl -sS \
+            -H "Authorization: Bearer $TOKEN" \
+            "https://graph.facebook.com/v27.0/me/accounts?fields=id,name,instagram_business_account{id,username}"
