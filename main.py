@@ -346,17 +346,31 @@ def post_facebook(image_url, caption):
     page_id = os.environ["FACEBOOK_PAGE_ID"]
     token = os.environ["META_ACCESS_TOKEN"]
 
+    pages = meta_request(
+        "me/accounts",
+        token,
+        method="GET",
+        fields="id,access_token"
+    )
+
+    page_token = next(
+        (p["access_token"] for p in pages["data"]
+         if p["id"] == page_id),
+        None
+    )
+
+    if not page_token:
+        raise RuntimeError("Facebookページトークンがありません")
+
     result = meta_request(
         f"{page_id}/photos",
-        token,
+        page_token,
         url=image_url,
         message=caption,
         published="true"
     )
 
     return result["id"]
-
-
 # 8. 投稿状況を記録する
 STATE_PATH = ROOT / "state.json"
 
